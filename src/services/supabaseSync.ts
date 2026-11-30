@@ -1,6 +1,6 @@
 import { INITIAL_APP_STATE, LEGACY_KID_PIN_MIGRATIONS } from '../data/initialData';
 import type { CloudUser } from '../lib/supabaseAuth';
-import { supabase } from '../lib/supabaseClient';
+import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 import {
   Announcement,
   AppSettings,
@@ -1035,6 +1035,9 @@ export async function seedCloudIfEmpty(
   user: CloudUser,
   orgId: string = DEFAULT_ORG_ID
 ): Promise<boolean> {
+  if (!isSupabaseConfigured) {
+    throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase');
+  }
   const { data: existingRows, error } = await supabase
     .from('members')
     .select('id')
@@ -1080,6 +1083,7 @@ export async function syncStateDiffToCloud(
   user: CloudUser,
   orgId: string = DEFAULT_ORG_ID
 ): Promise<void> {
+  if (!isSupabaseConfigured) return;
   const prevMembersMap = new Map(prevState.members.map((m) => [m.id, m]));
   const nextMembersMap = new Map(nextState.members.map((m) => [m.id, m]));
 
@@ -1166,6 +1170,9 @@ export async function pullFoundationCloudOnce(
   recordsPatch: Partial<AppState> | null;
   settings: AppSettings | null;
 }> {
+  if (!isSupabaseConfigured) {
+    throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase');
+  }
   const expectedConfigDocId = toScopedId(orgId, 'settings');
   const [membersRes, recordsRes, configRes] = await Promise.all([
     supabase.from('members').select('*').eq('org_id', orgId),
@@ -1200,6 +1207,9 @@ export function subscribeFoundationCloud(
   orgId: string = DEFAULT_ORG_ID,
   onSyncError?: (err: unknown) => void
 ): () => void {
+  if (!isSupabaseConfigured) {
+    return () => {};
+  }
   let cancelled = false;
   const patchedLegacyPinDocs = new Set<string>();
   const patchedLegacyPollDocs = new Set<string>();
@@ -1341,6 +1351,10 @@ export function subscribeLinkedKidCloud(
   onSafeRecordsUpdate?: (patch: Partial<AppState>) => void,
   onSettingsUpdate?: (settings: AppSettings) => void
 ): () => void {
+  if (!isSupabaseConfigured) {
+    onNotFound();
+    return () => {};
+  }
   const email = normalizeEmail(user.email);
   if (!email) {
     onNotFound();
@@ -1498,6 +1512,7 @@ export async function syncLinkedKidSelfToCloud(
   session: LinkedKidSession,
   user: CloudUser
 ): Promise<void> {
+  if (!isSupabaseConfigured) return;
   if (JSON.stringify(prevMember) === JSON.stringify(nextMember)) return;
   const row = serializeMemberRow(nextMember, user, session.orgId, {
     ownerUid: session.ownerUid,
@@ -1516,6 +1531,7 @@ export async function syncLinkedKidPollVoteToCloud(
   session: LinkedKidSession,
   user: CloudUser
 ): Promise<void> {
+  if (!isSupabaseConfigured) return;
   const docId = buildRecordId('poll', poll.id, session.orgId);
   const cleanPoll = sanitizeSaturdayLatePenaltyPoll(poll).poll;
   const { error } = await supabase.from('records').upsert(
@@ -1540,6 +1556,7 @@ export async function syncPublicKioskBoardNow(
   user: CloudUser,
   orgId: string = DEFAULT_ORG_ID
 ): Promise<void> {
+  if (!isSupabaseConfigured) return;
   const linkedEmails = collectMemberLinkedEmails(state.members);
   const row = serializePublicKioskBoard(state, user, orgId, linkedEmails);
   const { error } = await supabase
@@ -1555,6 +1572,9 @@ export function subscribePublicKioskBoard(
   onUpdate: (data: { polls: SecretPoll[]; announcements: Announcement[] }) => void,
   onError?: (err: unknown) => void
 ): () => void {
+  if (!isSupabaseConfigured) {
+    return () => {};
+  }
   let cancelled = false;
 
   const fetchBoard = async () => {
@@ -1614,6 +1634,7 @@ export function subscribePublicKioskBoard(
 export async function pullPublicKioskBoardOnce(
   orgId: string = DEFAULT_ORG_ID
 ): Promise<{ polls: SecretPoll[]; announcements: Announcement[] } | null> {
+  if (!isSupabaseConfigured) return null;
   const { data, error } = await supabase
     .from('kiosk_board')
     .select('id, polls, announcements')

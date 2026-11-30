@@ -1,5 +1,5 @@
 import type { CloudUser } from '../lib/supabaseAuth';
-import { supabase } from '../lib/supabaseClient';
+import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 import {
   AutomationAddonId,
   OrganizationPresetId,
@@ -54,6 +54,10 @@ export function subscribeMyRegistration(
   uid: string,
   onUpdate: (reg: PlatformRegistration | null) => void
 ): () => void {
+  if (!isSupabaseConfigured) {
+    onUpdate(null);
+    return () => {};
+  }
   let cancelled = false;
 
   const fetchMine = async () => {
@@ -100,6 +104,10 @@ export function subscribeMyRegistration(
 export function subscribeAllRegistrationsForAdmin(
   onUpdate: (regs: PlatformRegistration[]) => void
 ): () => void {
+  if (!isSupabaseConfigured) {
+    onUpdate([]);
+    return () => {};
+  }
   let cancelled = false;
 
   const fetchAll = async () => {
@@ -159,6 +167,9 @@ export async function submitPlatformRegistration(
   user: CloudUser,
   input: RegistrationFormInput
 ): Promise<void> {
+  if (!isSupabaseConfigured) {
+    throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase');
+  }
   if (!user.email) {
     throw new Error('Verified email address is required.');
   }
@@ -196,6 +207,9 @@ export async function updateMyRegistrationDetails(
   uid: string,
   input: RegistrationFormInput
 ): Promise<void> {
+  if (!isSupabaseConfigured) {
+    throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase');
+  }
   const { error } = await supabase
     .from('registrations')
     .update({
@@ -226,6 +240,9 @@ export async function reviewRegistrationByAdmin(
     adminNote: string;
   }
 ): Promise<void> {
+  if (!isSupabaseConfigured) {
+    throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase');
+  }
   const { error } = await supabase
     .from('registrations')
     .update({
@@ -241,6 +258,9 @@ export async function reviewRegistrationByAdmin(
 }
 
 export async function deleteRegistrationByAdmin(uid: string): Promise<void> {
+  if (!isSupabaseConfigured) {
+    throw new Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase');
+  }
   const { error } = await supabase.from('registrations').delete().eq('uid', uid);
   if (error) {
     throw new Error(error.message);

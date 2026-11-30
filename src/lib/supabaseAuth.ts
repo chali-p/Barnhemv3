@@ -1,5 +1,5 @@
 import type { User as SupabaseUser } from '@supabase/supabase-js';
-import { supabase } from './supabaseClient';
+import { isSupabaseConfigured, supabase } from './supabaseClient';
 
 export interface CloudUser {
   uid: string;
@@ -7,6 +7,9 @@ export interface CloudUser {
   displayName: string | null;
   emailVerified: boolean;
 }
+
+const NOT_CONFIGURED_MSG =
+  'ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase (กรุณาเชื่อมต่อ Supabase และตั้งค่า VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY)';
 
 export function mapSupabaseUser(user: SupabaseUser | null | undefined): CloudUser | null {
   if (!user) return null;
@@ -26,6 +29,11 @@ export function mapSupabaseUser(user: SupabaseUser | null | undefined): CloudUse
 export function onCloudAuthStateChanged(
   callback: (user: CloudUser | null) => void
 ): () => void {
+  if (!isSupabaseConfigured) {
+    callback(null);
+    return () => {};
+  }
+
   let active = true;
 
   void supabase.auth
@@ -53,6 +61,9 @@ export function onCloudAuthStateChanged(
 }
 
 export async function signInWithGoogleCloud(): Promise<void> {
+  if (!isSupabaseConfigured) {
+    throw new Error(NOT_CONFIGURED_MSG);
+  }
   const redirectTo = `${window.location.origin}${window.location.pathname}`;
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
@@ -70,6 +81,9 @@ export async function signInWithEmailCloud(
   email: string,
   password: string
 ): Promise<CloudUser | null> {
+  if (!isSupabaseConfigured) {
+    throw new Error(NOT_CONFIGURED_MSG);
+  }
   const { data, error } = await supabase.auth.signInWithPassword({
     email: email.trim().toLowerCase(),
     password,
@@ -84,6 +98,9 @@ export async function signUpWithEmailCloud(
   email: string,
   password: string
 ): Promise<{ user: CloudUser | null; needsEmailConfirmation: boolean }> {
+  if (!isSupabaseConfigured) {
+    throw new Error(NOT_CONFIGURED_MSG);
+  }
   const { data, error } = await supabase.auth.signUp({
     email: email.trim().toLowerCase(),
     password,
@@ -101,6 +118,7 @@ export async function signUpWithEmailCloud(
 }
 
 export async function signOutCloud(): Promise<void> {
+  if (!isSupabaseConfigured) return;
   const { error } = await supabase.auth.signOut();
   if (error) {
     throw error;
