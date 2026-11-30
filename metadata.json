@@ -1,0 +1,10 @@
+{
+  "name": "Barnhem update1",
+  "description": "ระบบการควบคุมเด็กและพี่เลี้ยงประจำวันสำหรับมูลนิธิ Barnhem Care \u0026 Kids แม่ครัว ผู้จัดการ และเจ้าหน้าที่ฝ่ายประสานงานในระบบเดียว",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
