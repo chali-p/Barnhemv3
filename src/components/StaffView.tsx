@@ -1,5 +1,5 @@
-import { User } from 'firebase/auth';
 import React, { useState } from 'react';
+import type { CloudUser } from '../lib/supabaseAuth';
 import { createEmptyDaily, DEFAULT_SYNC_URL } from '../data/initialData';
 import {
   Announcement,
@@ -72,7 +72,7 @@ import { WeeklyActivityLogPanel } from './WeeklyActivityLogPanel';
 
 interface StaffViewProps {
   state: AppState;
-  cloudUser: User | null;
+  cloudUser: CloudUser | null;
   cloudSyncing: boolean;
   onForceSeedCloud: () => Promise<void>;
   members: Member[];

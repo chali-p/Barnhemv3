@@ -1,5 +1,5 @@
-import { onAuthStateChanged, User } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CloudUser } from './lib/supabaseAuth';
 import { CenteredAlertModal, QrScannerModal } from './components/CenteredAlertModal';
 import { ChefView } from './components/ChefView';
 import { CreatorView } from './components/CreatorView';
@@ -25,7 +25,11 @@ import {
   createUrgentFreedayPoll,
   URGENT_FREEDAY_POLL_ID,
 } from './data/initialData';
-import { auth, signInWithGoogleCloud, signOutCloud } from './firebase';
+import {
+  onCloudAuthStateChanged,
+  signInWithGoogleCloud,
+  signOutCloud,
+} from './lib/supabaseAuth';
 import {
   DEFAULT_ORG_ID,
   isMasterAdminEmail,
@@ -40,8 +44,8 @@ import {
   syncLinkedKidSelfToCloud,
   syncPublicKioskBoardNow,
   syncStateDiffToCloud,
-} from './services/firestoreSync';
-import { subscribeMyRegistration } from './services/platformRegistrations';
+} from './services/supabaseSync';
+import { subscribeMyRegistration } from './services/supabaseRegistrations';
 import {
   ActiveTenantContext,
   Announcement,
@@ -245,14 +249,14 @@ export default function App() {
     getEffectiveNow(state.settings.simulatedTimeIso)
   );
   const [alertPayload, setAlertPayload] = useState<ModalAlertPayload | null>(null);
-  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [linkedKidSession, setLinkedKidSession] = useState<LinkedKidSession | null>(null);
 
   const stateRef = useRef<AppState>(state);
   stateRef.current = state;
-  const cloudUserRef = useRef<User | null>(cloudUser);
+  const cloudUserRef = useRef<CloudUser | null>(cloudUser);
   cloudUserRef.current = cloudUser;
   const activeTenantRef = useRef<ActiveTenantContext | null>(activeTenant);
   activeTenantRef.current = activeTenant;
@@ -368,7 +372,7 @@ export default function App() {
       });
     };
 
-    const unsubAuth = onAuthStateChanged(auth, async (user) => {
+    const unsubAuth = onCloudAuthStateChanged(async (user) => {
       if (cancelled) return;
       setCloudUser(user);
       cloudUserRef.current = user;
@@ -756,7 +760,7 @@ export default function App() {
   }, []);
 
   const pushStateDiffSafely = useCallback(
-    async (prev: AppState, next: AppState, user: User, orgId: string) => {
+    async (prev: AppState, next: AppState, user: CloudUser, orgId: string) => {
       const effectivePrev = pendingRetryBaseStateRef.current ?? prev;
       try {
         await syncStateDiffToCloud(effectivePrev, next, user, orgId);

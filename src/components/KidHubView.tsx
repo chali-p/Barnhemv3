@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { COVER_SCENES } from '../data/initialData';
-import { signInWithGoogleCloud } from '../firebase';
+import { signInWithGoogleCloud } from '../lib/supabaseAuth';
 import {
   Announcement,
   AppSettings,

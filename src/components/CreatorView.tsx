@@ -1,5 +1,5 @@
-import { User } from 'firebase/auth';
 import React, { useEffect, useState } from 'react';
+import type { CloudUser } from '../lib/supabaseAuth';
 import {
   Announcement,
   AppState,
@@ -49,7 +49,7 @@ import { HomeAnnouncementBox } from './HomeAnnouncementBox';
 import { KidAwaySchedulePanel } from './KidAwaySchedulePanel';
 import { DutyWeightedStarsPanel } from './DutyWeightedStarsPanel';
 import { LoginCommandsSettingsCard } from './LoginCommandsSettingsCard';
-import { MASTER_ADMIN_EMAIL } from '../services/firestoreSync';
+import { MASTER_ADMIN_EMAIL } from '../services/supabaseSync';
 import { QrBarcodeSheet } from './QrBarcodeSheet';
 import { StaffLeavePanel } from './StaffLeavePanel';
 import { StaffRosterPanel } from './StaffRosterPanel';
@@ -58,7 +58,7 @@ import { WeeklyActivityLogPanel } from './WeeklyActivityLogPanel';
 
 interface CreatorViewProps {
   state: AppState;
-  cloudUser: User | null;
+  cloudUser: CloudUser | null;
   cloudSyncing: boolean;
   onForceSeedCloud: () => Promise<void>;
   now: Date;

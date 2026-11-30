@@ -1,12 +1,11 @@
-import { User } from 'firebase/auth';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CORE_ROSTER_STAFF,
   getShiftCoverageAtDateTime,
   getStaffScheduleForDate,
 } from '../data/staffSchedule';
-import { signOutCloud } from '../firebase';
-import { isMasterAdminEmail, MASTER_ADMIN_EMAIL } from '../services/firestoreSync';
+import { CloudUser, signOutCloud } from '../lib/supabaseAuth';
+import { isMasterAdminEmail, MASTER_ADMIN_EMAIL } from '../services/supabaseSync';
 import {
   Announcement,
   AppState,
@@ -126,7 +125,7 @@ interface MagicDoorViewProps {
   themeOptions: ThemeSwatchOption[];
   onChangeTheme: (theme: PastelTheme) => void;
   appState: AppState;
-  cloudUser: User | null;
+  cloudUser: CloudUser | null;
   cloudSyncing: boolean;
   cloudSyncError?: string | null;
   onForceSeedCloud: () => Promise<void>;

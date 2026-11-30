@@ -1,12 +1,17 @@
-import { User } from 'firebase/auth';
 import React, { useState } from 'react';
-import { signInWithGoogleCloud, signOutCloud } from '../firebase';
-import { isMasterAdminEmail, MASTER_ADMIN_EMAIL } from '../services/firestoreSync';
+import {
+  CloudUser,
+  signInWithEmailCloud,
+  signInWithGoogleCloud,
+  signOutCloud,
+  signUpWithEmailCloud,
+} from '../lib/supabaseAuth';
+import { isMasterAdminEmail, MASTER_ADMIN_EMAIL } from '../services/supabaseSync';
 import { AppState, Language, ModalAlertPayload } from '../types/barnhem';
 import { buildExecutiveLineDigest } from '../utils/houseChores';
 
 interface CloudSyncBannerProps {
-  cloudUser: User | null;
+  cloudUser: CloudUser | null;
   cloudSyncing: boolean;
   cloudSyncError?: string | null;
   isCloudAccountAuthorized?: boolean;
@@ -35,6 +40,10 @@ export const CloudSyncBanner: React.FC<CloudSyncBannerProps> = ({
   onToggleCollapse,
 }) => {
   const [authBusy, setAuthBusy] = useState(false);
+  const [showEmailForm, setShowEmailForm] = useState(false);
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [isSignUpMode, setIsSignUpMode] = useState(false);
 
   const copyExecutiveDigest = async () => {
     const text = buildExecutiveLineDigest(state, now, lang);
@@ -80,22 +89,55 @@ export const CloudSyncBanner: React.FC<CloudSyncBannerProps> = ({
     setAuthBusy(true);
     try {
       await signInWithGoogleCloud();
-      onShowAlert({
-        icon: '☁️✨',
-        title:
-          lang === 'th'
-            ? 'เชื่อมต่อซิงค์ออนไลน์สำเร็จ!'
-            : 'Cloud Real-time Sync Connected!',
-        message:
-          lang === 'th'
-            ? 'ข้อมูลระหว่างเครื่อง Kiosk แท็บเล็ต มือถือพี่เลี้ยง และคอมพิวเตอร์ผู้จัดการจะอัปเดตตรงกันแบบเรียลไทม์แล้วค่ะ'
-            : 'Real-time database sync is now active across all connected devices.',
-        tone: 'mint',
-      });
     } catch (err) {
       onShowAlert({
         icon: '⚠️',
         title: lang === 'th' ? 'เชื่อมต่อคลาวด์ไม่สำเร็จ' : 'Cloud Sign-In Failed',
+        message: err instanceof Error ? err.message : String(err),
+        tone: 'pink',
+      });
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleEmailAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailInput.trim() || !passwordInput) return;
+    setAuthBusy(true);
+    try {
+      if (isSignUpMode) {
+        const res = await signUpWithEmailCloud(emailInput, passwordInput);
+        setShowEmailForm(false);
+        onShowAlert({
+          icon: '📧✨',
+          title: lang === 'th' ? 'สร้างบัญชีเรียบร้อยแล้ว' : 'Account Created',
+          message: res.needsEmailConfirmation
+            ? lang === 'th'
+              ? 'กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชี จากนั้นเข้าสู่ระบบได้เลยค่ะ'
+              : 'Please check your email to confirm your account, then sign in.'
+            : lang === 'th'
+            ? 'เข้าสู่ระบบและเชื่อมต่อซิงค์ออนไลน์สำเร็จแล้วค่ะ'
+            : 'Signed in and cloud sync is now active.',
+          tone: 'mint',
+        });
+      } else {
+        await signInWithEmailCloud(emailInput, passwordInput);
+        setShowEmailForm(false);
+        onShowAlert({
+          icon: '☁️✨',
+          title: lang === 'th' ? 'เชื่อมต่อซิงค์ออนไลน์สำเร็จ!' : 'Cloud Real-time Sync Connected!',
+          message:
+            lang === 'th'
+              ? 'ข้อมูลระหว่างเครื่อง Kiosk แท็บเล็ต มือถือพี่เลี้ยง และคอมพิวเตอร์ผู้จัดการจะอัปเดตตรงกันแบบเรียลไทม์แล้วค่ะ'
+              : 'Real-time database sync is now active across all connected devices.',
+          tone: 'mint',
+        });
+      }
+    } catch (err) {
+      onShowAlert({
+        icon: '⚠️',
+        title: lang === 'th' ? 'เข้าสู่ระบบด้วยอีเมลไม่สำเร็จ' : 'Email Sign-In Failed',
         message: err instanceof Error ? err.message : String(err),
         tone: 'pink',
       });
@@ -198,20 +240,29 @@ export const CloudSyncBanner: React.FC<CloudSyncBannerProps> = ({
               </button>
 
               {!cloudUser ? (
-                <button
-                  type="button"
-                  disabled={authBusy}
-                  onClick={() => void handleGoogleLogin()}
-                  className="min-h-[42px] rounded-2xl bg-[#3D322C] hover:bg-[#2B221D] text-white px-4 py-2 text-xs font-bold cursor-pointer whitespace-nowrap disabled:opacity-60"
-                >
-                  {authBusy
-                    ? lang === 'th'
-                      ? 'กำลังเชื่อมต่อ...'
-                      : 'Connecting...'
-                    : lang === 'th'
-                    ? '☁️ เชื่อมต่อ Google Sync ข้ามเครื่อง'
-                    : '☁️ Connect Google Cloud Sync'}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void handleGoogleLogin()}
+                    className="min-h-[42px] rounded-2xl bg-[#3D322C] hover:bg-[#2B221D] text-white px-4 py-2 text-xs font-bold cursor-pointer whitespace-nowrap disabled:opacity-60"
+                  >
+                    {authBusy
+                      ? lang === 'th'
+                        ? 'กำลังเชื่อมต่อ...'
+                        : 'Connecting...'
+                      : lang === 'th'
+                      ? '☁️ เชื่อมต่อ Google Sync ข้ามเครื่อง'
+                      : '☁️ Connect Google Cloud Sync'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowEmailForm((prev) => !prev)}
+                    className="min-h-[42px] rounded-2xl bg-[#EFE6DC] hover:bg-[#E4D6C8] text-[#3D322C] px-3.5 py-2 text-xs font-bold cursor-pointer whitespace-nowrap"
+                  >
+                    📧 {lang === 'th' ? 'เข้าสู่ระบบด้วยอีเมล' : 'Email Sign-In'}
+                  </button>
+                </>
               ) : (
                 <>
                   {!useOwnStorage && authorizedForSync && onPullFromCloud && (
@@ -267,6 +318,57 @@ export const CloudSyncBanner: React.FC<CloudSyncBannerProps> = ({
           )}
         </div>
       </div>
+
+      {!collapsed && !cloudUser && showEmailForm && (
+        <form
+          onSubmit={(e) => void handleEmailAuthSubmit(e)}
+          className="rounded-2xl border border-[#EBD8C3] bg-[#FFF9F2] p-3 flex flex-wrap items-center gap-2"
+        >
+          <input
+            type="email"
+            required
+            value={emailInput}
+            onChange={(e) => setEmailInput(e.target.value)}
+            placeholder={lang === 'th' ? 'อีเมล (เช่น chali6939p@gmail.com)' : 'Email'}
+            className="flex-1 min-w-[180px] rounded-xl border border-[#DECBB7] bg-white px-3 py-2 text-xs text-[#3D322C] outline-none"
+          />
+          <input
+            type="password"
+            required
+            minLength={6}
+            value={passwordInput}
+            onChange={(e) => setPasswordInput(e.target.value)}
+            placeholder={lang === 'th' ? 'รหัสผ่าน (6+ ตัว)' : 'Password (6+ chars)'}
+            className="w-40 rounded-xl border border-[#DECBB7] bg-white px-3 py-2 text-xs text-[#3D322C] outline-none"
+          />
+          <button
+            type="submit"
+            disabled={authBusy}
+            className="min-h-[36px] rounded-xl bg-[#3D322C] hover:bg-[#2B221D] text-white px-3.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-60"
+          >
+            {isSignUpMode
+              ? lang === 'th'
+                ? 'สมัครบัญชี'
+                : 'Sign Up'
+              : lang === 'th'
+              ? 'เข้าสู่ระบบ'
+              : 'Sign In'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsSignUpMode((prev) => !prev)}
+            className="text-xs font-semibold text-[#6E5C52] underline cursor-pointer px-1"
+          >
+            {isSignUpMode
+              ? lang === 'th'
+                ? 'มีบัญชีแล้ว? เข้าสู่ระบบ'
+                : 'Have account? Sign in'
+              : lang === 'th'
+              ? 'ยังไม่มีบัญชี? สมัครใหม่'
+              : 'New? Sign up'}
+          </button>
+        </form>
+      )}
 
       {!collapsed && cloudSyncError && (
         <div className="rounded-2xl border border-[#EE9CAF] bg-[#FFE8ED] px-3.5 py-2.5 text-xs text-[#8B1D36] flex flex-wrap items-center justify-between gap-2">
